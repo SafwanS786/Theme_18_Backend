@@ -104,6 +104,67 @@ router.post("/login", async (req, res) => {
         });
     }
 });
+
+router.patch("/login/:id", async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { name, email } = req.body
+
+        if (!name || !email) {
+            return res.status(400).json({
+                message: "Name and Email is Required"
+            })
+        }
+
+        const UpdateAdmin = await Admin.findByIdAndUpdate(
+            id, { name, email },
+            // { new: true }
+            { returnDocument: 'after' }
+
+        )
+
+        if (!UpdateAdmin) {
+            return res.status(400).json({
+                message: "Admin Name and Email Required",
+                data: UpdateAdmin
+            })
+        }
+        res.json({
+            message: "Successfully Update name and Email",
+            data: UpdateAdmin
+        })
+    } catch (err) {
+        console.error("Error", err)
+
+        res.status(500).json({
+            message: "Server Error"
+        })
+    }
+})
+
+router.delete("/login/delete/:id", async (req, res) => {
+    try {
+        const { id } = req.params;
+        const AdminDelete = await Admin.findByIdAndDelete(id)
+
+
+        if (!AdminDelete) {
+            return res.status(400).json({
+                message: "Admin Not Found"
+            })
+        }
+        res.json({
+            message: "Admin Deleted Successfully"
+        })
+
+    } catch (err) {
+        console.log(err);
+        res.status(500).json({
+            message: "Server Error"
+        });
+    }
+
+})
 router.get("/login", async (req, res) => {
     try {
 
