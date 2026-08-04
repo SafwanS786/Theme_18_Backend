@@ -3,7 +3,9 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 // const db = require("./db");
 const Admin = require("./models/Admin")
+const sendResetEmail = require("./mailer")
 
+const { verifyToken } = require("./authMiddleware")
 
 const router = express.Router();
 
@@ -122,4 +124,68 @@ router.get("/login", async (req, res) => {
 });
 
 
+router.post("/change-password", verifyToken, async (req, res) => {
+    try {
+        const { currentPassword, newPassword } = req.body
+
+        if (!currentPassword || !newPassword) {
+            return res.status(400).json({
+                message: "Current and New Password Required"
+            })
+        }
+
+        const admin = await Admin.findById(req.user.id)
+
+
+        if (!admin) {
+            return res.status(404).json({ message: "Admin not found" });
+        }
+        const isMatch = await bcrypt.compare(currentPassword, admin.password);
+
+        if (!isMatch) {
+            return res.status(401).json({ message: "Current Password is incorrect" });
+        }
+
+        const hashedPassword = await bcrypt.hash(newPassword, 10);
+        admin.password = hashedPassword;
+        await admin.save();
+
+        res.status(200).json({ message: "Password Changed Successfully" });
+    } catch (err) {
+        console.log(err);
+        res.status(500).json({ message: "Server Error" });
+    }
+})
+router.post("/forget-password", async (req, res) => {
+    try {
+        const { email } = req.body;
+
+        if (!email) {
+            return res.status(400).json({ message: "Email is required" });
+        }
+
+        const admin = await Admin.findOne({ email });
+
+        if (!admin) {
+            return res.status(404).json({ message: "No admin found with this email" });
+        }
+
+        // Short-lived reset token — sirf 15 min ke liye valid
+        const resetToken = jwt.sign(
+            { id: admin._id },
+            process.env.JWT_SECRET,
+            { expiresIn: "15m" }
+        );
+
+        const resetLink = `http://localhost:5176/reset-password/${resetToken}`;
+
+        await sendResetEmail(admin.email, resetLink);
+
+        res.status(200).json({ message: "Reset link sent to your email" });
+
+    } catch (err) {
+        console.log(err);
+        res.status(500).json({ message: "Server Error" });
+    }
+});
 module.exports = router;
